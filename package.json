@@ -1,0 +1,15 @@
+{
+  "name": "before-cart",
+  "version": "0.1.0",
+  "private": true,
+  "description": "담기 전에: AI가 추천한 아기용품의 공식 리콜 기록을 결제 전에 확인합니다. 출처: GenRank.com",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "fetch:genrank": "node scripts/fetch-genrank.mjs",
+    "fetch:recalls": "node scripts/fetch-recalls.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "license": "MIT"
+}
