@@ -88,10 +88,23 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const previous = await readJson(OUT);
   if (!key) { log(previous ? 'no key: keeping the stored snapshot' : 'no key and no snapshot yet'); process.exit(0); }
   const client = createClient({ key, cacheDir: `${DATA}/genrank/cache`, perMinute: Number(process.env.GENRANK_PER_MINUTE || 25), maxRequests: Number(process.env.GENRANK_MAX_REQUESTS || 700), log });
-  const { snapshot, changed } = await fetchSnapshot(client, { previous, force: process.env.GENRANK_FORCE === '1' });
-  if (changed) {
-    await mkdir(`${DATA}/genrank`, { recursive: true });
-    await writeFile(OUT, JSON.stringify(snapshot));
-    log(`saved week ${snapshot.week_start}: ${snapshot.leaves.length} leaves, ${Object.keys(snapshot.questions).length} questions, ${Object.keys(snapshot.entities).length} entities, ${client.used} requests`);
+  await mkdir(`${DATA}/genrank`, { recursive: true });
+  // status.json tells the site whether the stored week is the latest one, so a failed read is shown on screen.
+  const status = { checked_at: new Date().toISOString(), stored_week: previous?.week_start || null, ok: true, error: null };
+  try {
+    const { snapshot, changed } = await fetchSnapshot(client, { previous, force: process.env.GENRANK_FORCE === '1' });
+    status.latest_completed_week = snapshot.week_start;
+    if (changed && (snapshot.complete || !previous)) {
+      await writeFile(OUT, JSON.stringify(snapshot));
+      status.stored_week = snapshot.week_start;
+      log(`saved week ${snapshot.week_start}: ${snapshot.leaves.length} leaves, ${Object.keys(snapshot.questions).length} questions, ${Object.keys(snapshot.entities).length} entities, ${client.used} requests`);
+    }
+    if (!snapshot.complete) { status.ok = false; status.error = 'quota'; }
+  } catch (err) {
+    status.ok = false;
+    status.error = err instanceof QuotaError ? 'quota' : err.status ? `http ${err.status}` : 'network';
+    log(`could not read GenRank.com: ${err.message}`);
   }
+  status.requests = client.used;
+  await writeFile(`${DATA}/genrank/status.json`, JSON.stringify(status, null, 1));
 }

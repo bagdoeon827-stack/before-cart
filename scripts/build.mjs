@@ -68,13 +68,14 @@ export async function build() {
     recalls.push(...rows);
   }
   const meta = await readJson(`${DATA}/recalls/meta.json`, {});
+  const status = await readJson(`${DATA}/genrank/status.json`, null);
   const overrides = await readJson('overrides.json', {});
   const m = buildModel({ snapshot, recalls, overrides });
   const ogName = (slug) => createHash('sha1').update(slug).digest('hex').slice(0, 12);
   const version = createHash('sha1').update(`${m.week_start}|${meta.fetched_at}|${await readFile('site/site.css', 'utf8')}${await readFile('site/app.js', 'utf8')}`).digest('hex').slice(0, 8);
   const ctx = {
     site: SITE, base: BASE, week: m.week_start, version, ogName, counts,
-    recallsFetched: meta.fetched_at, hero: pickHero(m),
+    recallsFetched: meta.fetched_at, hero: pickHero(m), status,
     recallSources: Object.entries(SOURCE).map(([, v]) => v.name).join(', '),
   };
   const pages = [];

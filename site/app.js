@@ -6,7 +6,7 @@
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const norm = (s) => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^0-9a-z\uac00-\ud7a3\u3131-\u318e]+/g, ' ').trim();
+  const norm = (s) => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().replace(/[^0-9a-z\uac00-\ud7a3\u3131-\u318e]+/g, ' ').trim();
   const STATUS = { model: ['이 모델 리콜 있음', 'r-red'], brand: ['같은 브랜드 리콜 있음', 'r-red'], none: ['리콜 기록 못 찾음', 'r-green'], unsearchable: ['해외 기록과 못 맞춤', 'r-grey'] };
 
   const store = {
@@ -86,15 +86,19 @@
     let idx = { entities: [] };
     try { idx = await loadIndex(); } catch { toast('이번 주 기록을 불러오지 못해 저장된 내용만 보여 줍니다'); }
     const now = Object.fromEntries(idx.entities.map((x) => [x.s, x]));
+    let changed = false;
     const rows = list.map((item) => {
       const cur = now[item.s];
-      const fresh = cur ? cur.r.filter((id) => !item.r.includes(id)) : [];
+      // an item that came in a shared link has no baseline yet: what is on record now is its baseline
+      if (!Array.isArray(item.r) && cur) { item.r = cur.r; item.st = cur.st; changed = true; }
+      const fresh = cur ? cur.r.filter((id) => !(item.r || []).includes(id)) : [];
       return { item, cur, fresh };
     }).sort((a, b) => b.fresh.length - a.fresh.length);
+    if (changed) store.write(list);
     ol.innerHTML = rows.map(({ item, cur, fresh }, i) => {
       const st = cur?.st || item.st;
       const [label, cls] = STATUS[st] || ['', ''];
-      const count = cur ? cur.r.length : item.r.length;
+      const count = cur ? cur.r.length : (item.r || []).length;
       return `<li class="row${fresh.length ? ' row-new' : ''}">
 <span class="row-n">${i + 1}</span>
 <div class="row-main"><h3 class="row-name"><a href="${base}b/${encodeURIComponent(item.s)}/">${esc(item.n)}</a></h3>
@@ -123,7 +127,7 @@ ${fresh.length ? `<p class="pen pen-red">지난번 본 뒤 새 리콜 ${fresh.le
       const got = JSON.parse(unb64(m[1]));
       const list = store.read();
       let added = 0;
-      for (const [s, n, model] of got) if (!list.some((x) => x.s === s)) { list.push({ s, n, st: '', r: [], at: new Date().toISOString(), wk: '', model: model || '' }); added++; }
+      for (const [s, n, model] of got) if (!list.some((x) => x.s === s)) { list.push({ s, n, st: '', r: null, at: new Date().toISOString(), wk: '', model: model || '' }); added++; }
       store.write(list);
       history.replaceState(null, '', location.pathname);
       toast(added ? `받은 목록에서 ${added}개를 담았습니다` : '받은 목록은 이미 모두 담겨 있습니다');

@@ -187,3 +187,13 @@ code { font-size: .9em; background: #f2f3f1; padding: 1px 5px; border-radius: 4p
   body { font-size: 12pt; }
   .rows { border-top: 1pt solid #000; }
 }
+
+.notice { margin: 16px 0 0; padding: 12px 14px; border: 2px solid var(--red); border-radius: 6px; color: var(--ink); font-size: 15px; }
+.jump { display: flex; gap: 8px; overflow-x: auto; margin: 14px -20px 0; padding: 0 20px 4px; scrollbar-width: none; }
+.jump::-webkit-scrollbar { display: none; }
+.jump a { flex: none; padding: 8px 12px; border: 1.5px solid var(--rule); border-radius: 6px; font-size: 14px; text-decoration: none; color: var(--ink); }
+.jump a:hover { border-color: var(--ink); color: var(--ink); }
+.field-empty { color: var(--ink-3); }
+.field-empty .field-name { color: var(--ink-3); }
+.todo { margin: 14px 0 0; font-size: 15px; color: var(--ink); max-width: 34em; }
+.search { margin: 24px 0 0; }
