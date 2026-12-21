@@ -31,7 +31,7 @@ jobs:
       - name: Fast-forward main to the newest bundle
         working-directory: repo
         run: |
-          b=$(ls -t ../in/incoming/*.bundle | head -1)
+          b=$(ls ../in/incoming/*.bundle | sort | tail -1)
           echo "bundle: $b"
           git bundle verify "$b"
           git fetch "$b" main:refs/bundle/main
