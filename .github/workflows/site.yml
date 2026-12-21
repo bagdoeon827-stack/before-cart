@@ -1,0 +1,53 @@
+# Tests, builds and publishes the site to GitHub Pages from main and the latest data branch.
+name: site
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.ready.outputs.ok }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Open the data branch
+        run: git clone -q --depth 1 --branch data "https://github.com/${{ github.repository }}.git" data || mkdir -p data
+      - id: ready
+        run: echo "ok=$([ -f data/genrank/snapshot.json ] && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
+      - name: Build
+        if: steps.ready.outputs.ok == '1'
+        env:
+          SITE_URL: https://bagdoeon827-stack.github.io/before-cart/
+        run: node scripts/build.mjs
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.ready.outputs.ok == '1'
+        with:
+          path: dist
+  deploy:
+    needs: build
+    if: needs.build.outputs.ready == '1'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
