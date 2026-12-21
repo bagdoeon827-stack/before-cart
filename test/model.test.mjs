@@ -1,0 +1,58 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildModel, excerpt } from '../lib/model.mjs';
+import { hazardTags } from '../lib/hazards.mjs';
+
+// A made-up two-answer week in the shape of the GenRank.com API, for tests only.
+const snapshot = {
+  week_start: '2026-12-20',
+  models: [{ model_id: 'm/a', name: 'AI A' }, { model_id: 'm/b', name: 'AI B' }],
+  leaves: [{ key: 'products-baby-strollers', name_ko: '유모차 및 카시트', rankings: [{ id: 'e1', slug: 'acme-stroller', name: 'Acme Glide', rank: 1, previous_rank: 2 }], questions: [{ slug: 'q1', text: '신생아 유모차 추천해 줘' }] }],
+  questions: {
+    q1: { slug: 'q1', text: '신생아 유모차 추천해 줘', week_start: '2026-12-20', responses: [
+      { model_id: 'm/a', status: 'ok', response_text: '1. **Acme Glide**: 가볍고 접기 쉽습니다. 2. 다른 제품도 있습니다.', entities: [{ id: 'e1', slug: 'acme-stroller', name: 'Acme Glide', rank: 1 }], citations: [] },
+      { model_id: 'm/b', status: 'ok', response_text: 'Acme Glide는 2024년 리콜 이력이 있어 확인이 필요합니다.', entities: [{ id: 'e1', slug: 'acme-stroller', name: 'Acme Glide', rank: 1 }], citations: [] },
+    ] },
+  },
+  entities: { e1: { id: 'e1', slug: 'acme-stroller', name: 'Acme Glide', aliases: [], website: 'acme-baby.com' } },
+};
+const recalls = [
+  { id: 'cpsc-1', source: 'cpsc', date: '2024-03-01', title: 'Acme Recalls Glide Strollers Due to Fall Hazard', firms: { manufacturers: ['Acme Baby Inc.'] }, products: [{ name: 'Acme Glide stroller' }], hazards: ['The stroller can collapse, posing a fall hazard to children.'] },
+  { id: 'cpsc-2', source: 'cpsc', date: '2001-01-01', title: 'Acme Recalls Cribs', firms: { manufacturers: ['Acme'] }, products: [{ name: 'Acme crib' }], hazards: ['entrapment'] },
+];
+
+test('connects the week, the answers and the recalls', () => {
+  const m = buildModel({ snapshot, recalls, today: new Date('2026-12-21') });
+  const e = m.entities.e1;
+  assert.equal(e.answerCount, 2);
+  assert.deepEqual(e.surfaces.sort(), ['m/a', 'm/b']);
+  assert.equal(e.status, 'model');
+  assert.deepEqual(e.recalls.map((r) => [r.id, r.recent]), [['cpsc-1', true], ['cpsc-2', false]]);
+  assert.equal(e.recallMentions, 1);
+  assert.equal(m.stats.brandsWithRecalls, 1);
+  assert.equal(m.stats.answersMentioningRecall, 1);
+  assert.equal(m.leaves[0].entityIds[0], 'e1');
+  assert.deepEqual(m.questions.q1.leaves, ['products-baby-strollers']);
+});
+
+test('a name with no Latin spelling is marked unsearchable, not safe', () => {
+  const s = structuredClone(snapshot);
+  s.entities.e1 = { id: 'e1', slug: 'x', name: '가나다', aliases: [], website: null };
+  s.questions.q1.responses.forEach((r) => { r.entities[0].name = '가나다'; });
+  assert.equal(buildModel({ snapshot: s, recalls }).entities.e1.status, 'unsearchable');
+});
+
+test('excerpt returns the sentence that names the brand', () => {
+  const x = excerpt('첫 문장입니다. 1. **Acme Glide**: 가볍고 접기 쉽습니다. 다음 문장.', ['Acme Glide']);
+  assert.equal(x.hit, 'Acme Glide');
+  assert.equal(x.text, 'Acme Glide: 가볍고 접기 쉽습니다.');
+});
+
+test('hazard labels read the official text', () => {
+  assert.deepEqual(hazardTags({ title: 'X Recalls Dressers Due to Tip-Over Hazard', hazards: ['tip over and entrapment hazards to children'] }), ['끼임·조임', '넘어짐']);
+  assert.deepEqual(hazardTags({ title: 'X recalls bottles', hazards: ['Cronobacter contamination'] }), ['세균·곰팡이']);
+});
+
+test('molded plastic is not mould', () => {
+  assert.ok(!hazardTags({ title: 'X Recalls High Chairs', hazards: ['The molded plastic seat can break, posing a fall hazard'] }).includes('세균·곰팡이'));
+});
