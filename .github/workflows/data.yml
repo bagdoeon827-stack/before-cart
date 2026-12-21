@@ -1,0 +1,70 @@
+# Reads GenRank.com once a new week is completed and refreshes the recall records once a day.
+# Responses are kept on the `data` branch so a week is read only once; the API key stays in Actions secrets.
+name: data
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Read GenRank.com again even if the week is already stored'
+        type: boolean
+        default: false
+      recalls:
+        description: 'Download recall records now'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data
+  cancel-in-progress: false
+
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Open the data branch
+        env:
+          REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: |
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git clone -q --depth 1 --branch data "$REMOTE" data
+          else
+            mkdir data && git -C data init -q -b data && git -C data remote add origin "$REMOTE"
+          fi
+      - name: GenRank.com week
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+          GENRANK_FORCE: ${{ inputs.force && '1' || '0' }}
+        run: node scripts/fetch-genrank.mjs
+      - name: Recall records (at most once a day)
+        env:
+          FORCE: ${{ inputs.recalls && '1' || '0' }}
+        run: |
+          age=999999
+          if [ -f data/recalls/meta.json ]; then age=$(( $(date +%s) - $(date -d "$(jq -r .fetched_at data/recalls/meta.json)" +%s) )); fi
+          if [ "$FORCE" = 1 ] || [ "$age" -gt 72000 ]; then node scripts/fetch-recalls.mjs; else echo "recalls are $age s old"; fi
+      - name: Save to the data branch
+        working-directory: data
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then echo 'no change'; exit 0; fi
+          git commit -q -m "data $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q origin data
+      - name: Rebuild the site when data changed
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f .github/workflows/site.yml ] && [ "$(git -C data log -1 --format=%ct)" -gt "$(( $(date +%s) - 600 ))" ]; then gh workflow run site.yml --ref main; fi

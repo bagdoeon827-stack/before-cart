@@ -1,0 +1,47 @@
+# Applies a git bundle pushed to the `incoming` branch to `main` as a fast-forward,
+# so commits keep their own author, date and message. Changes to workflow files are uploaded separately.
+name: apply
+
+on:
+  push:
+    branches: [incoming]
+    paths: ['incoming/*.bundle']
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: apply
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: incoming
+          path: in
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: repo
+          fetch-depth: 0
+      - name: Fast-forward main to the newest bundle
+        working-directory: repo
+        run: |
+          b=$(ls -t ../in/incoming/*.bundle | head -1)
+          echo "bundle: $b"
+          git bundle verify "$b"
+          git fetch "$b" main:refs/bundle/main
+          base=$(git rev-parse HEAD)
+          if [ "$(git rev-parse refs/bundle/main)" = "$base" ]; then echo 'already applied'; exit 0; fi
+          git merge-base --is-ancestor "$base" refs/bundle/main || { echo "bundle does not build on main $base"; exit 1; }
+          git log --format='%h %an <%ae> %ad %s' "$base..refs/bundle/main"
+          git push origin refs/bundle/main:refs/heads/main
+      - name: Rebuild the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh workflow view site.yml -R "${{ github.repository }}" >/dev/null 2>&1; then gh workflow run site.yml --ref main -R "${{ github.repository }}"; fi
