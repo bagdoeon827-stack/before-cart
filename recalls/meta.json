@@ -1,0 +1,28 @@
+{
+ "fetched_at": "2026-12-21T12:24:54.057Z",
+ "sources": {
+  "cpsc": {
+   "count": 10144,
+   "newest": "2026-12-17"
+  },
+  "healthcanada": {
+   "count": 34562,
+   "keys": [
+    "NID",
+    "Title",
+    "URL",
+    "Organization",
+    "Product",
+    "Issue",
+    "What you should do",
+    "Category",
+    "Recall class",
+    "Last updated",
+    "Archived"
+   ]
+  },
+  "fda": {
+   "count": 98
+  }
+ }
+}
