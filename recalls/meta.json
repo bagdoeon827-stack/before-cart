@@ -1,12 +1,12 @@
 {
- "fetched_at": "2026-12-21T12:24:54.057Z",
+ "fetched_at": "2026-12-22T13:08:59.599Z",
  "sources": {
   "cpsc": {
    "count": 10144,
    "newest": "2026-12-17"
   },
   "healthcanada": {
-   "count": 34562,
+   "count": 34571,
    "keys": [
     "NID",
     "Title",
