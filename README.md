@@ -37,7 +37,13 @@ https://bagdoeon827-stack.github.io/before-cart/
 | 캐나다 보건부(Health Canada) | `recalls-rappels.canada.ca` 공개 데이터 |
 | 미국 식품의약국(FDA) | `api.fda.gov/food/enforcement.json` (분유·이유식) |
 
-브랜드는 GenRank.com의 영문 이름·별칭·웹사이트 주소로 찾고, 리콜한 회사·수입사·유통사 이름이 그 브랜드로 시작할 때만 연결합니다(`lib/match.mjs`). 어린이 제품 기록만 씁니다. 모델명이 리콜 제품 이름에 모두 들어 있으면 따로 표시합니다.
+브랜드와 리콜 기록은 세 단계로 잇습니다.
+
+1. **후보 찾기** (`lib/match.mjs`): GenRank.com의 영문 이름·별칭·웹사이트 주소에서 브랜드 이름을 뽑고, 리콜한 회사·수입사·유통사 이름이 그 이름으로 시작하는 어린이 제품 리콜 공지를 후보로 잡습니다.
+2. **확인한 이름만 연결** (`lib/brands.mjs`): 후보 공지의 제목과 회사 이름을 하나씩 보고 같은 브랜드가 맞다고 확인한 이름(`APPROVED`)만 화면에 연결합니다. 흔한 단어만 겹치는 다른 회사(`REJECTED`, 예: 리안의 별칭 Ryan과 미국 회사 Ryan and Rose)는 연결하지 않습니다. 둘 다 아닌 이름이 공지와 겹치면 “확인 전”으로 두고 안전하다고 말하지 않습니다.
+3. **한글 이름** (`lib/model.mjs`): 한글 이름만 있는 제품(부가부 폭스5 리뉴)은 GenRank.com에 함께 올라 있는 한글·영문 이름 짝(부가부 = Bugaboo)으로 브랜드를 찾습니다. 리콜 기록이 있는 브랜드는 그 한글 이름도 확인한 것(`KO_CHECKED`)만 쓰고, ‘호환’ 제품은 그 브랜드로 보지 않습니다.
+
+모델명(브랜드를 뺀 나머지 단어)이 리콜 제품 이름에 모두 들어 있으면 “이 모델 이름이 들어간 리콜”로 따로 표시합니다.
 
 ## 구조
 
@@ -47,13 +53,14 @@ https://bagdoeon827-stack.github.io/before-cart/
 lib/genrank.mjs              API 클라이언트: ETag 저장, 분당 한도 아래로 속도 조절, 429/503 대기, 한도 초과 시 저장본
 scripts/fetch-genrank.mjs    최신 주의 순위·질문·답·브랜드를 data/genrank/snapshot.json으로
 scripts/fetch-recalls.mjs    리콜 기록을 data/recalls/로
-lib/match.mjs                브랜드와 리콜 기록 연결
+lib/match.mjs                브랜드 이름 뽑기, 리콜 공지 후보 찾기
+lib/brands.mjs               확인을 마친 브랜드 이름, 이름만 겹치는 회사, 확인한 한글 브랜드 이름
 lib/model.mjs                페이지에 보일 숫자 계산
 lib/render.mjs, scripts/build.mjs  정적 페이지, 공유 그림(og:image), sitemap.xml
 site/                        스타일과 브라우저 스크립트
 ```
 
-받은 응답은 `data` 브랜치에 저장하고, `/runs`가 새 주를 completed로 알릴 때만 다시 읽습니다. API 키는 GitHub Actions 비밀값 `GENRANK_API_KEY`에만 있고, 저장소와 화면에는 없습니다. 브라우저는 GenRank.com API를 부르지 않습니다.
+받은 응답은 `data` 브랜치에 저장하고, `/runs`가 새 주를 completed로 알릴 때만 순위와 답을 다시 읽습니다. 브랜드 상세(`/entities/{id}`)는 한 번에 180건까지만 읽고 나머지는 다음 실행이 이어 읽어, 하루 한도 안에서 한 주를 한 번만 읽습니다. 아직 상세를 읽지 못한 이름은 “확인 전”으로 보입니다. API 키는 GitHub Actions 비밀값 `GENRANK_API_KEY`에만 있고, 저장소와 화면에는 없습니다. 브라우저는 GenRank.com API를 부르지 않습니다.
 
 모든 페이지는 정적 HTML이라 검색엔진과 AI 검색이 첫 HTML에서 내용을 읽습니다. 분야(`/c/…`), 브랜드(`/b/…`), 질문(`/q/…`)마다 따로 열리는 주소와 제목, 설명, 공유 그림이 있습니다.
 
@@ -63,7 +70,7 @@ Node.js 22 이상.
 
 ```sh
 npm ci
-npm test
+npm test                              # 테스트 37개: API 클라이언트, 이름 맞추기, 숫자 계산, 화면
 export GENRANK_API_KEY=grk_...        # https://www.genrank.com/api-key
 DATA_DIR=data node scripts/fetch-genrank.mjs
 DATA_DIR=data node scripts/fetch-recalls.mjs
@@ -76,7 +83,8 @@ npx serve dist -l 8080
 ## 한계
 
 - 해외 기록입니다. 국내 판매 모델은 [제품안전정보센터](https://www.safetykorea.kr/recall/recallBoard)에서 함께 확인해야 합니다.
-- 한글 이름만 있는 국내 브랜드는 해외 기록과 맞추지 못합니다. 이때는 “맞추지 못함”으로 표시하고, 안전하다고 말하지 않습니다.
+- 영문 브랜드 이름을 찾지 못한 국내 브랜드는 해외 기록과 맞추지 못합니다. 이때는 “맞추지 못함”으로 표시하고, 안전하다고 말하지 않습니다.
+- 확인한 브랜드 이름은 2026.12.20 주 측정을 기준으로 만들었습니다. 새로 등장한 이름이 공지와 겹치면 확인하기 전까지 “확인 전”으로 남습니다.
 - AI가 추천한 순위는 GenRank.com이 AI 답에서 센 것이며 품질이나 판매 순위가 아닙니다.
 - 이 서비스는 안전 인증이 아닙니다.
 
