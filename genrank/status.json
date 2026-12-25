@@ -1,0 +1,8 @@
+{
+ "checked_at": "2026-12-25T19:30:40.969Z",
+ "stored_week": "2026-12-20",
+ "ok": false,
+ "error": "quota",
+ "latest_completed_week": "2026-12-20",
+ "requests": 700
+}
