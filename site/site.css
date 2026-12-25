@@ -61,6 +61,7 @@ h1 + .pen { font-size: 30px; margin-top: -6px; }
 
 /* the AI answer, on ruled paper */
 .ask { margin: 0; font-size: 14px; color: var(--ink-2); }
+.crumb + .ask { margin-top: 32px; }
 .question { font-family: var(--serif); font-weight: 700; font-size: clamp(22px, 5.6vw, 30px); line-height: 1.35; letter-spacing: -0.02em; margin: 4px 0 0; }
 .question a { text-decoration: none; }
 .sheet { margin: 36px -20px 0; padding: 22px 20px 8px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
