@@ -11,14 +11,15 @@ const log = (...a) => console.log('[genrank]', ...a);
 
 async function readJson(p) { try { return JSON.parse(await readFile(p, 'utf8')); } catch { return null; } }
 
-export async function fetchSnapshot(client, { previous = null, topPerLeaf = 20, force = false } = {}) {
+export async function fetchSnapshot(client, { previous = null, topPerLeaf = 20, force = false, detailBudget = 180 } = {}) {
   const runs = (await client.get('/runs', { weeks: 4 })).data.runs || [];
   const done = runs.filter((r) => r.status === 'completed' && (r.scope ?? 'national') === 'national').sort((a, b) => b.week_start.localeCompare(a.week_start));
   const week = done[0]?.week_start;
   if (!week) throw new Error('no completed national run in /runs');
-  if (!force && previous?.week_start === week && previous.complete) {
-    log(`week ${week} already in snapshot, nothing to read`);
-    return { snapshot: previous, changed: false };
+  if (!force && previous?.week_start === week) {
+    const added = await fillEntities(client, previous, { budget: detailBudget });
+    log(`week ${week} already stored, ${added} brand details added, ${previous.details_missing} left`);
+    return { snapshot: { ...previous, complete: true }, changed: added > 0 || !previous.complete };
   }
   log(`reading week ${week}`);
   const models = (await client.get('/models', {}, { maxAgeMs: 7 * DAY })).data.models || [];
@@ -64,23 +65,38 @@ export async function fetchSnapshot(client, { previous = null, topPerLeaf = 20, 
       };
     }
   }
-  const wanted = new Map();
-  for (const l of leaves) for (const e of l.rankings) wanted.set(e.id, e);
-  for (const q of Object.values(questions)) for (const r of q.responses) for (const e of r.entities) wanted.set(e.id, e);
-  const entities = {};
-  let partial = false;
-  for (const id of wanted.keys()) {
+  const snapshot = { week_start: week, run: done[0], fetched_at: new Date().toISOString(), complete: true, models, leaves, questions, entities: {}, requests: 0 };
+  await fillEntities(client, snapshot, { known: previous?.entities, budget: detailBudget });
+  snapshot.requests = client.used;
+  return { snapshot, changed: true };
+}
+
+// Ranked brands first, then the ones only named in answers. The rest is picked up by later runs of the same week,
+// so a long tail of names never costs a second read of the rankings and answers.
+export async function fillEntities(client, snapshot, { known = {}, budget = 180 } = {}) {
+  const wanted = new Set();
+  for (const l of snapshot.leaves) for (const e of l.rankings) wanted.add(e.id);
+  for (const q of Object.values(snapshot.questions)) for (const r of q.responses) for (const e of r.entities) wanted.add(e.id);
+  const gone = new Set(snapshot.gone || []);
+  for (const id of wanted) if (!snapshot.entities[id] && known?.[id]) snapshot.entities[id] = known[id];
+  const start = client.used;
+  let added = 0;
+  for (const id of wanted) {
+    if (snapshot.entities[id] || gone.has(id)) continue;
+    if (client.used - start >= budget) break;
     try {
       const e = (await client.get(`/entities/${encodeURIComponent(id)}`, {}, { maxAgeMs: 28 * DAY })).data.entity;
-      entities[id] = { id: e.id, slug: e.slug, name: e.name, type: e.type, aliases: e.aliases || [], website: e.website || null, parent: e.parent || null, categories: (e.categories || []).map((c) => c.key), description: e.description || null };
+      snapshot.entities[id] = { id: e.id, slug: e.slug, name: e.name, type: e.type, aliases: e.aliases || [], website: e.website || null, parent: e.parent || null, categories: (e.categories || []).map((c) => c.key), description: e.description || null };
+      added++;
     } catch (err) {
-      if (err instanceof QuotaError) { partial = true; log('quota reached, entity details left from cache only'); break; }
-      if (err.status === 404 || err.status === 410) continue;
-      throw err;
+      if (err.status === 404 || err.status === 410) { gone.add(id); continue; }
+      log(`brand details stopped: ${err.message}`);
+      break;
     }
   }
-  const snapshot = { week_start: week, run: done[0], fetched_at: new Date().toISOString(), complete: !partial, models, leaves, questions, entities, requests: client.used };
-  return { snapshot, changed: true };
+  snapshot.gone = [...gone];
+  snapshot.details_missing = [...wanted].filter((id) => !snapshot.entities[id] && !gone.has(id)).length;
+  return added;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -94,12 +110,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   try {
     const { snapshot, changed } = await fetchSnapshot(client, { previous, force: process.env.GENRANK_FORCE === '1' });
     status.latest_completed_week = snapshot.week_start;
-    if (changed && (snapshot.complete || !previous)) {
+    if (changed) {
       await writeFile(OUT, JSON.stringify(snapshot));
       status.stored_week = snapshot.week_start;
       log(`saved week ${snapshot.week_start}: ${snapshot.leaves.length} leaves, ${Object.keys(snapshot.questions).length} questions, ${Object.keys(snapshot.entities).length} entities, ${client.used} requests`);
     }
-    if (!snapshot.complete) { status.ok = false; status.error = 'quota'; }
+    status.details_missing = snapshot.details_missing;
   } catch (err) {
     status.ok = false;
     status.error = err instanceof QuotaError ? 'quota' : err.status ? `http ${err.status}` : 'network';

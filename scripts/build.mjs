@@ -117,7 +117,7 @@ export async function build() {
     }
     for (const x of shown) {
       const r0 = x.recalls[0];
-      const pen = x.status === 'model' ? `이 모델 이름이 들어간 리콜 ${x.recalls.filter((r) => r.modelHit).length}건` : x.status === 'brand' ? `같은 브랜드 리콜 ${x.recalls.length}건 · 최근 ${monthDot(r0.date)}` : x.status === 'none' ? '미국·캐나다 기록에서 찾지 못함' : '해외 기록과 맞추지 못한 이름';
+      const pen = x.status === 'model' ? `이 모델 이름이 들어간 리콜 ${x.recalls.filter((r) => r.modelHit).length}건` : x.status === 'brand' ? `같은 브랜드 리콜 ${x.recalls.length}건 · 최근 ${monthDot(r0.date)}` : x.status === 'none' ? '미국·캐나다 기록에서 찾지 못함' : x.status === 'review' ? '아직 확인하지 못함' : '해외 기록과 맞추지 못한 이름';
       og.push([`og/b-${ogName(x.slug)}.png`, { kicker: `AI 답 ${x.answerCount}개에서 추천됨`, title: x.name, pen, penColor: x.recalls.length ? '#c9342a' : x.status === 'none' ? '#2f6b55' : '#5e6461', foot }]);
     }
     for (const q of Object.values(m.questions)) {

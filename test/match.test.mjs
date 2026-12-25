@@ -77,3 +77,14 @@ test('a monitor recall is not about children unless it says so', () => {
   assert.equal(isChildRelated(rec({ title: 'Philips Recalls HP Flat Panel Monitors', products: [{ name: 'HP L2035 Flat Panel Monitor' }], hazards: ['risk of electrical shock to consumers'] })), false);
   assert.equal(isChildRelated(rec({ title: 'Philips Avent Digital Video Baby Monitors Recalled' })), true);
 });
+
+test('a two-word brand is not mistaken for a brand plus a model', () => {
+  const r = rec({ title: 'Fisher-Price Recalls Rattles', firms: { manufacturers: ['Fisher-Price'], importers: [], distributors: [] }, products: [{ name: 'Fisher-Price baby rattle' }] });
+  const only = (k) => k === 'fisher price' || k === 'safety 1st';
+  assert.equal(recallsFor({ name: 'Fisher-Price' }, indexRecalls([r]), { only })[0].modelHit, false);
+  assert.deepEqual(modelWords({ name: 'Safety 1st' }, ['safety', 'safety 1st'], ['safety 1st']), []);
+});
+
+test('a brand name repeated in a product title is not a model', () => {
+  assert.deepEqual(modelWords({ name: 'Tiny Love 딸랑이 - Tiny Love' }, ['tiny', 'tiny love'], ['tiny love']), []);
+});

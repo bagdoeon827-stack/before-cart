@@ -22,7 +22,7 @@ const recalls = [
 ];
 
 test('connects the week, the answers and the recalls', () => {
-  const m = buildModel({ snapshot, recalls, today: new Date('2026-12-21') });
+  const m = buildModel({ snapshot, recalls, approved: new Set(['acme']), today: new Date('2026-12-21') });
   const e = m.entities.e1;
   assert.equal(e.answerCount, 2);
   assert.deepEqual(e.surfaces.sort(), ['m/a', 'm/b']);
@@ -55,4 +55,26 @@ test('hazard labels read the official text', () => {
 
 test('molded plastic is not mould', () => {
   assert.ok(!hazardTags({ title: 'X Recalls High Chairs', hazards: ['The molded plastic seat can break, posing a fall hazard'] }).includes('세균·곰팡이'));
+});
+
+test('a shared word never puts another company\'s recall on a brand', () => {
+  const R = (id, title, firm) => ({ id, source: 'cpsc', date: '2024-01-01', title, firms: { manufacturers: [firm] }, products: [{ name: 'baby toy' }], hazards: ['choking'] });
+  const recs = [R('1', 'Ryan and Rose Recalls Baby Utensils', 'Ryan and Rose'), R('2', 'Magnetic Baby Toys Recalled', 'Magnetic Toys Ltd'), R('3', 'Silver Baby Rattles Recalled', 'Silver Star'), R('4', 'Bugaboo Recalls Baby Strollers', 'Bugaboo')];
+  const status = (name, aliases = []) => { const s = structuredClone(snapshot); s.entities.e1 = { ...s.entities.e1, name, aliases, website: null }; return buildModel({ snapshot: s, recalls: recs }).entities.e1; };
+  for (const [n, a] of [['리안', ['Ryan']], ['마그네타일', ['Magnetic Tiles']], ['실버크로스', ['Silver Cross']]]) assert.equal(status(n, a).recalls.length, 0, n);
+  assert.deepEqual(status('부가부', ['Bugaboo']).recalls.map((r) => r.id), ['4']);
+});
+
+test('an unchecked name that hits a record is held back, not called clean', () => {
+  const e = buildModel({ snapshot, recalls, approved: new Set(), rejected: new Set() }).entities.e1;
+  assert.equal(e.status, 'review');
+  assert.equal(e.recalls.length, 0);
+});
+
+test('a brand whose details were not read yet is not called Korean-only', () => {
+  const s = structuredClone(snapshot);
+  s.entities = {};
+  s.leaves[0].rankings[0].name = '가나다';
+  s.questions.q1.responses.forEach((r) => { r.entities[0].name = '가나다'; });
+  assert.equal(buildModel({ snapshot: s, recalls }).entities.e1.status, 'review');
 });

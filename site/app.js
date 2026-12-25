@@ -7,7 +7,7 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = (s) => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().replace(/[^0-9a-z\uac00-\ud7a3\u3131-\u318e]+/g, ' ').trim();
-  const STATUS = { model: ['이 모델 리콜 있음', 'r-red'], brand: ['같은 브랜드 리콜 있음', 'r-red'], none: ['리콜 기록 못 찾음', 'r-green'], unsearchable: ['해외 기록과 못 맞춤', 'r-grey'] };
+  const STATUS = { model: ['이 모델 리콜 있음', 'r-red'], brand: ['같은 브랜드 리콜 있음', 'r-red'], none: ['리콜 기록 못 찾음', 'r-green'], unsearchable: ['해외 기록과 못 맞춤', 'r-grey'], review: ['아직 확인 전', 'r-grey'] };
 
   const store = {
     read() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } },

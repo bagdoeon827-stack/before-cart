@@ -12,7 +12,7 @@ const snapshot = {
   entities: { e1: { id: 'e1', slug: '에이크미-글라이드', name: 'Acme <Glide>', aliases: ['Acme Glide'], website: 'acme.com' } },
 };
 const recalls = [{ id: 'cpsc-9', source: 'cpsc', date: '2025-01-02', title: 'Acme Recalls Glide Strollers', url: 'https://www.cpsc.gov/x', firms: { manufacturers: ['Acme Inc'] }, products: [{ name: 'Glide stroller' }], hazards: ['fall hazard to children'] }];
-const m = buildModel({ snapshot, recalls, today: new Date('2026-12-21') });
+const m = buildModel({ snapshot, recalls, approved: new Set(['acme', 'bugaboo']), today: new Date('2026-12-21') });
 const ctx = { site: 'https://example.org/bc/', base: '/bc/', week: m.week_start, version: 'v1', ogName: () => 'x', counts: { cpsc: 1, healthcanada: 0, fda: 0 }, recallsFetched: '2026-12-21T00:00:00Z', recallSources: 'CPSC', hero: null };
 
 test('every page names GenRank.com as the source and links back to it', () => {
