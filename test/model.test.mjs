@@ -96,3 +96,13 @@ test('a product listed in Korean only finds its brand through the Korean and Lat
   assert.equal(m.entities.p3.recalls.length, 0, 'an unchecked Korean word carries no checked brand');
   assert.equal(m.entities.p4.status, 'review');
 });
+
+test('excerpt keeps the words of a Markdown link and drops its address and bullets', () => {
+  const x = excerpt('추천합니다. * [Acme Glide 블랙](https://shop.example.com/p?id=1&tr=ai) 가볍습니다. 다음.', ['Acme Glide']);
+  assert.equal(x.text, 'Acme Glide 블랙 가볍습니다.');
+  assert.equal(excerpt('자세히: https://example.com/a Acme Glide 추천.', ['Acme Glide']).text, '자세히: Acme Glide 추천.');
+});
+
+test('excerpt reads a link whose words carry their own brackets', () => {
+  assert.equal(excerpt('Acme Glide - [[전문 대여] Acme Glide 렌탈 30일](https://shop.example.com/x) 써 볼 수 있어요.', ['Acme Glide']).text, 'Acme Glide - [전문 대여] Acme Glide 렌탈 30일 써 볼 수 있어요.');
+});

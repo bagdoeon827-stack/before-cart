@@ -13,6 +13,8 @@
     read() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } },
     write(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} badge(); },
   };
+  // the day in this device's own time zone, not UTC
+  const day = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; };
   let indexPromise;
   const loadIndex = () => (indexPromise ||= fetch(`${base}data/index.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }));
 
@@ -102,7 +104,7 @@
       return `<li class="row${fresh.length ? ' row-new' : ''}">
 <span class="row-n">${i + 1}</span>
 <div class="row-main"><h3 class="row-name"><a href="${base}b/${encodeURIComponent(item.s)}/">${esc(item.n)}</a></h3>
-<p class="row-meta">${item.model ? `모델 ${esc(item.model)} · ` : ''}${esc(item.at.slice(0, 10).replaceAll('-', '.'))}에 담음${cur ? '' : ' · 이번 주 AI 답에는 없음'}</p>
+<p class="row-meta">${item.model ? `모델 ${esc(item.model)} · ` : ''}${esc(day(item.at))}에 담음${cur ? '' : ' · 이번 주 AI 답에는 없음'}</p>
 ${fresh.length ? `<p class="pen pen-red">지난번 본 뒤 새 리콜 ${fresh.length}건</p>` : `<p class="pen ${cls === 'r-red' ? 'pen-red' : cls === 'r-green' ? 'pen-green' : 'pen-grey'}">${label}${count ? ` · ${count}건` : ''}</p>`}</div>
 <div class="row-act">${fresh.length ? `<button class="btn btn-s" data-seen="${esc(item.s)}">확인함</button>` : `<button class="btn btn-s btn-line" data-remove="${esc(item.s)}">빼기</button>`}</div></li>`;
     }).join('');
