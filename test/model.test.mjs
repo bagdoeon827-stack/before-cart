@@ -78,3 +78,21 @@ test('a brand whose details were not read yet is not called Korean-only', () => 
   s.questions.q1.responses.forEach((r) => { r.entities[0].name = '가나다'; });
   assert.equal(buildModel({ snapshot: s, recalls }).entities.e1.status, 'review');
 });
+
+test('a product listed in Korean only finds its brand through the Korean and Latin name pair', () => {
+  const R = (id, title, firm) => ({ id, source: 'cpsc', date: '2024-01-01', title, firms: { manufacturers: [firm] }, products: [{ name: 'baby stroller' }], hazards: ['fall'] });
+  const recs = [R('1', 'Bugaboo Recalls Baby Strollers', 'Bugaboo'), R('2', 'LEGO Recalls Toy Trucks for Children', 'LEGO Systems'), R('3', 'DaVinci Recalls Baby Cribs', 'DaVinci')];
+  const named = (id, name, aliases = null) => ({ id, slug: id, name, rank: 1, ...(aliases ? { aliases } : {}) });
+  const s = structuredClone(snapshot);
+  const list = [named('b', '부가부', ['Bugaboo']), named('l', '레고', ['LEGO']), named('d', 'DaVinci', ['다빈치']),
+    named('p1', '부가부 폭스5 리뉴'), named('p2', '레고 호환 블록'), named('p3', '다빈치 코드'), named('p4', '가나다 유모차')];
+  s.entities = Object.fromEntries(list.filter((x) => x.aliases).map((x) => [x.id, { ...x, website: null }]));
+  s.leaves[0].rankings = list.map(({ aliases, ...x }) => x);
+  s.questions = {};
+  const m = buildModel({ snapshot: s, recalls: recs, approved: new Set(['bugaboo', 'lego', 'davinci']), koChecked: new Set(['부가부', '레고']) });
+  assert.deepEqual(m.entities.p1.recalls.map((r) => r.id), ['1']);
+  assert.equal(m.entities.p1.status, 'brand');
+  assert.equal(m.entities.p2.recalls.length, 0, 'a compatible product is not the brand');
+  assert.equal(m.entities.p3.recalls.length, 0, 'an unchecked Korean word carries no checked brand');
+  assert.equal(m.entities.p4.status, 'review');
+});
