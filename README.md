@@ -70,7 +70,7 @@ Node.js 22 이상.
 
 ```sh
 npm ci
-npm test                              # 테스트 37개: API 클라이언트, 이름 맞추기, 숫자 계산, 화면
+npm test                              # API 클라이언트, 이름 맞추기, 숫자 계산, 인용문, 화면 테스트
 export GENRANK_API_KEY=grk_...        # https://www.genrank.com/api-key
 DATA_DIR=data node scripts/fetch-genrank.mjs
 DATA_DIR=data node scripts/fetch-recalls.mjs

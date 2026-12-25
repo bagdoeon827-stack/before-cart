@@ -106,3 +106,13 @@ test('excerpt keeps the words of a Markdown link and drops its address and bulle
 test('excerpt reads a link whose words carry their own brackets', () => {
   assert.equal(excerpt('Acme Glide - [[전문 대여] Acme Glide 렌탈 30일](https://shop.example.com/x) 써 볼 수 있어요.', ['Acme Glide']).text, 'Acme Glide - [전문 대여] Acme Glide 렌탈 30일 써 볼 수 있어요.');
 });
+
+test('excerpt keeps list items apart and lets a bare heading borrow the next line', () => {
+  assert.equal(excerpt('* [절충형] Acme Glide 또는 Other One 솔로\n* Acme Glide: 가볍습니다.', ['Acme Glide']).text, '[절충형] Acme Glide 또는 Other One 솔로');
+  assert.equal(excerpt('### Acme Glide\n- 특징: 가볍고 접기 쉽습니다.\n- 가격: 비쌉니다', ['Acme Glide']).text, 'Acme Glide 특징: 가볍고 접기 쉽습니다.');
+  assert.equal(excerpt("젖병은 Dr. Brown's 옵션스가 무난합니다. 다음.", ["Dr. Brown's"]).text, "젖병은 Dr. Brown's 옵션스가 무난합니다.");
+});
+
+test('excerpt reads a Markdown table row as plain words', () => {
+  assert.equal(excerpt('| 제품 | 특징 |\n|---|---|\n| Acme Glide 선크림 | 무기자차, 물로 지워짐 |\n| Other | 기타 |', ['Acme Glide']).text, 'Acme Glide 선크림 · 무기자차, 물로 지워짐');
+});
