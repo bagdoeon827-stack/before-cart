@@ -175,12 +175,62 @@ code { font-size: .9em; background: #f2f3f1; padding: 1px 5px; border-radius: 4p
 
 .toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 18px; border-radius: 8px; font-size: 15px; z-index: 10; max-width: calc(100% - 32px); }
 
+/* which AI named recalled brands most often: one bar per service */
+.models { margin: 28px 0 0; }
+.models .sub { margin: 4px 0 14px; font-size: 14px; color: var(--ink-2); }
+.models-list { list-style: none; margin: 0; padding: 0; }
+.mrow { display: grid; grid-template-columns: 150px minmax(0, 1fr) 96px; gap: 12px; align-items: center; padding: 7px 0; border-top: 1px solid var(--rule-soft); }
+.mrow:first-child { border-top: 0; }
+.mrow-name { font-size: 14px; font-weight: 700; }
+.mrow-bar { height: 10px; background: var(--rule-soft); border-radius: 5px; overflow: hidden; }
+.mrow-bar i { display: block; height: 100%; background: var(--red); }
+.mrow-num { font-size: 14px; font-weight: 700; text-align: right; }
+.mrow-sub { display: block; font-size: 12px; font-weight: 400; color: var(--ink-3); }
+
+/* why this page is worth coming back to, shown on the first screen */
+.recheck { margin: 26px 0 0; padding: 18px 20px; border: 1px solid var(--rule); border-radius: 8px; background: #fcfdfb; }
+.recheck .h2 { margin: 0 0 6px; font-size: 18px; }
+.recheck p { margin: 0 0 10px; font-size: 15px; color: var(--ink-2); line-height: 1.65; }
+.recheck .act { margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------------------------------------------------------------------------
+   Screen states: waiting, empty, failed. Shown by site/app.js `state` for the
+   search box, the model check and my list, so no step ever ends on a blank area.
+   --------------------------------------------------------------------------- */
+.st { margin: 10px 0 0; font-size: 15px; line-height: 1.6; color: var(--ink-2); list-style: none; }
+.st-wait { color: var(--ink-3); }
+.st-wait::after { content: ""; display: inline-block; width: 1em; text-align: left; animation: st-dots 1.2s steps(4, end) infinite; }
+@keyframes st-dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+.st-empty { color: var(--ink-2); }
+.st-fail { color: var(--red); }
+.st-retry { margin-left: 8px; vertical-align: baseline; }
+
+/* ---------------------------------------------------------------------------
+   Phone layout (≤ 420px). The page is read one-handed at night, so: one column,
+   body text stays 16px (never shrinks below the iOS zoom threshold), the red pen
+   note drops under the answer it marks, every tap target is at least 44px, and
+   the bottom bar clears the home indicator with env(safe-area-inset-bottom).
+   --------------------------------------------------------------------------- */
 @media (max-width: 420px) {
+  body { font-size: 16px; }
+  .wrap, .intro, .sheet { padding-left: 20px; padding-right: 20px; }
   .top-nav { gap: 12px; font-size: 14px; }
+  h1 { font-size: 28px; line-height: 1.25; }
+  .lede { font-size: 15px; }
+  .fact { font-size: 16px; }
   .field { flex-direction: column; gap: 2px; }
   .field-num { text-align: left; }
   .row { grid-template-columns: 28px minmax(0, 1fr); }
   .row-act { grid-column: 2; }
+  /* the pen note sits under the answer instead of beside it */
+  .line { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .note { padding-left: 14px; }
+  /* thumb-sized controls */
+  .btn, .jump a, .search input { min-height: 44px; }
+  .search input { font-size: 16px; }
+  .btn-s { min-height: 36px; }
+  .mrow { grid-template-columns: minmax(0, 1fr) 84px; row-gap: 4px; }
+  .mrow-bar { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 @media print {

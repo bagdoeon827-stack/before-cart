@@ -29,6 +29,30 @@
     $$('[data-count]').forEach((el) => { el.hidden = !n; el.textContent = n; });
   }
 
+  // ---------------------------------------------------------------------------
+  // Screen states. Every step on this site that waits on data shows one of these
+  // four on screen, so the page is never blank and never silently wrong:
+  //   state.waiting(el, what) — the request started
+  //   state.slow(el, what)    — it is taking long; says the source is slow, not the page
+  //   state.empty(el, msg)    — it worked and found nothing
+  //   state.fail(el, msg, fn) — it failed; shows why and offers a retry button
+  // Used by the search box (home), the model check (brand page) and my list (list page).
+  // `tag` is 'li' when the target is a <ul>, 'p' otherwise.
+  // ---------------------------------------------------------------------------
+  const state = {
+    waiting(el, what, tag = 'p') { el.innerHTML = `<${tag} class="st st-wait" role="status">${esc(what)}을(를) 찾는 중…</${tag}>`; },
+    slow(el, what) { const p = $('.st-wait', el); if (p) p.textContent = `${what}이(가) 늦게 답하고 있습니다. 조금만 기다려 주세요…`; },
+    empty(el, msg, tag = 'p') { el.innerHTML = `<${tag} class="st st-empty" role="status">${esc(msg)}</${tag}>`; },
+    fail(el, msg, retry, tag = 'p') {
+      el.innerHTML = `<${tag} class="st st-fail" role="alert">${esc(msg)}</${tag}>`;
+      if (!retry) return;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn btn-s btn-line st-retry'; b.textContent = '다시 시도';
+      b.addEventListener('click', retry, { once: true });
+      $('.st-fail', el).append(' ', b);
+    },
+  };
+
   // add to my list
   function syncButtons() {
     const have = new Set(store.read().map((x) => x.s));
@@ -52,19 +76,24 @@
   if (search) {
     const out = $('[data-results]');
     let timer;
-    search.addEventListener('input', () => {
-      clearTimeout(timer);
-      timer = setTimeout(async () => {
-        const q = norm(search.value);
-        if (q.length < 1) { out.innerHTML = ''; return; }
-        let idx;
-        try { idx = await loadIndex(); } catch { out.innerHTML = '<li class="sub">목록을 불러오지 못했습니다. 잠시 뒤 다시 시도하세요.</li>'; return; }
-        const words = q.split(' ');
-        const hits = idx.entities.filter((x) => { const hay = norm([x.n, ...x.a, x.k].join(' ')); return words.every((w) => hay.includes(w)); }).slice(0, 8);
-        out.innerHTML = hits.length ? hits.map((x) => { const [label, cls] = STATUS[x.st]; return `<li><a href="${base}b/${encodeURIComponent(x.s)}/"><span>${esc(x.n)}<span class="r-sub">${esc(x.l)}${x.r.length ? ` · 리콜 ${x.r.length}건` : ''}</span></span><span class="r-st ${cls}">${label}</span></a></li>`; }).join('')
-          : `<li class="sub">이번 주 AI 답에 나온 이름 중에는 없습니다. 다른 표기(영문, 띄어쓰기)로 찾아보세요.</li>`;
-      }, 120);
-    });
+    const runSearch = async () => {
+      const q = norm(search.value);
+      if (q.length < 1) { out.innerHTML = ''; return; }
+      // waiting: the index is a separate file, so the first search can take a moment
+      const slow = setTimeout(() => state.waiting(out, '브랜드 목록', 'li'), 250);
+      let idx;
+      try { idx = await loadIndex(); } catch {
+        clearTimeout(slow);
+        indexPromise = null; // let the retry fetch again
+        return state.fail(out, '브랜드 목록을 불러오지 못했습니다. 연결을 확인해 주세요.', runSearch, 'li');
+      }
+      clearTimeout(slow);
+      const words = q.split(' ');
+      const hits = idx.entities.filter((x) => { const hay = norm([x.n, ...x.a, x.k].join(' ')); return words.every((w) => hay.includes(w)); }).slice(0, 8);
+      if (!hits.length) return state.empty(out, '이번 주 AI 답에 나온 이름 중에는 없습니다. 다른 표기(영문, 띄어쓰기)로 찾아보세요.', 'li');
+      out.innerHTML = hits.map((x) => { const [label, cls] = STATUS[x.st]; return `<li><a href="${base}b/${encodeURIComponent(x.s)}/"><span>${esc(x.n)}<span class="r-sub">${esc(x.l)}${x.r.length ? ` · 리콜 ${x.r.length}건` : ''}</span></span><span class="r-st ${cls}">${label}</span></a></li>`; }).join('');
+    };
+    search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(runSearch, 120); });
   }
 
   // my list on the home page
@@ -86,7 +115,18 @@
     $('[data-list-act]').hidden = !list.length;
     if (!list.length) { ol.innerHTML = ''; return; }
     let idx = { entities: [] };
-    try { idx = await loadIndex(); } catch { toast('이번 주 기록을 불러오지 못해 저장된 내용만 보여 줍니다'); }
+    $$('.st-note').forEach((el) => el.remove());
+    try { idx = await loadIndex(); } catch {
+      // the list still works offline from this browser, so say what is missing and offer a retry
+      const note = document.createElement('p');
+      note.className = 'st st-fail st-note'; note.setAttribute('role', 'alert');
+      note.textContent = '이번 주 기록을 불러오지 못해 저장해 둔 내용만 보여 줍니다. 새 리콜은 확인하지 못했습니다.';
+      const again = document.createElement('button');
+      again.type = 'button'; again.className = 'btn btn-s btn-line st-retry'; again.textContent = '다시 시도';
+      again.addEventListener('click', () => { indexPromise = null; renderList(); }, { once: true });
+      note.append(' ', again);
+      ol.before(note);
+    }
     const now = Object.fromEntries(idx.entities.map((x) => [x.s, x]));
     let changed = false;
     const rows = list.map((item) => {
@@ -183,13 +223,14 @@ ${fresh.length ? `<p class="pen pen-red">지난번 본 뒤 새 리콜 ${fresh.le
       const local = items.filter((li) => words.every((w) => norm(li.dataset.text).includes(w)));
       items.forEach((li) => { if (!local.includes(li)) li.setAttribute('data-dim', ''); });
       $$('details.older').forEach((d) => { if (local.some((li) => d.contains(li))) d.open = true; });
-      out.innerHTML = `${local.length ? `<p class="pen pen-red">저장된 기록 중 “${esc(model)}”이 들어간 리콜 ${local.length}건</p>` : `<p class="pen pen-green">저장된 기록에는 “${esc(model)}”이 없습니다</p>`}<p class="sub" data-live>미국 CPSC 최신 기록을 찾는 중…</p>`;
+      out.innerHTML = `${local.length ? `<p class="pen pen-red">저장된 기록 중 “${esc(model)}”이 들어간 리콜 ${local.length}건</p>` : `<p class="pen pen-green">저장된 기록에는 “${esc(model)}”이 없습니다</p>`}<p class="st st-wait sub" role="status" data-live>미국 CPSC 최신 기록을 찾는 중…</p>`;
       if (local[0]) local[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
       const live = $('[data-live]', out);
       const brand = form.dataset.brand;
       if (!brand) { live.textContent = '영문 브랜드 이름이 없어 CPSC 실시간 검색은 하지 않았습니다.'; return addAction(out, model, local.length); }
       const ctrl = new AbortController();
-      const slow = setTimeout(() => { live.textContent = 'CPSC가 늦게 답하고 있습니다. 조금만 기다려 주세요…'; }, 4000);
+      // slow: say the source is slow, not the page. stop: give up at 12s rather than hang.
+      const slow = setTimeout(() => state.slow(out, '미국 CPSC'), 4000);
       const stop = setTimeout(() => ctrl.abort(), 12000);
       try {
         const res = await fetch(`https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductName=${encodeURIComponent(model)}`, { signal: ctrl.signal });
