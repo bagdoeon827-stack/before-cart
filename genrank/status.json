@@ -1,9 +1,9 @@
 {
- "checked_at": "2026-12-28T18:59:58.637Z",
+ "checked_at": "2026-12-29T01:58:52.427Z",
  "stored_week": "2026-12-27",
  "ok": true,
  "error": null,
  "latest_completed_week": "2026-12-27",
- "details_missing": 890,
+ "details_missing": 710,
  "requests": 181
 }
