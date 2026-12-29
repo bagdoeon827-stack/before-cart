@@ -35,6 +35,18 @@ test('connects the week, the answers and the recalls', () => {
   assert.deepEqual(m.questions.q1.leaves, ['products-baby-strollers']);
 });
 
+test('an answer counts once, and a general safety tip is not a recall', () => {
+  const s = structuredClone(snapshot);
+  s.entities.e2 = { id: 'e2', slug: 'acme-crib', name: 'Acme Crib', aliases: [], website: null };
+  s.questions.q1.responses[0].entities.push({ id: 'e2', slug: 'acme-crib', name: 'Acme Crib', rank: 2 });
+  s.questions.q1.responses[0].response_text = 'Acme Glide는 손가락 끼임 방지 기능이 있고, Acme Crib은 질식 위험을 줄입니다. 유축기는 회수량이 안정적입니다.';
+  const { stats, entities } = buildModel({ snapshot: s, recalls, approved: new Set(['acme']), today: new Date('2026-12-21') });
+  assert.equal(entities.e1.answerCount + entities.e2.answerCount, 3);
+  assert.equal(stats.answersNamingRecalled, 2);
+  assert.equal(stats.answersMentioningRecall, 1);
+  assert.deepEqual(stats.byModel.map((x) => [x.id, x.total, x.named, x.said]), [['m/a', 1, 1, 0], ['m/b', 1, 1, 1]]);
+});
+
 test('a name with no Latin spelling is marked unsearchable, not safe', () => {
   const s = structuredClone(snapshot);
   s.entities.e1 = { id: 'e1', slug: 'x', name: '가나다', aliases: [], website: null };
