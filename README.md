@@ -97,6 +97,13 @@ npx serve dist -l 8080
 
 인쇄용 규칙(`@media print`)도 따로 있습니다. 매장에서 종이로 확인할 수 있게 조작 버튼을 지웁니다.
 
+실제 화면입니다. 모두 iPhone 폭(390×844, 2배 해상도)에서 찍었습니다.
+
+| 첫 화면 | 브랜드 화면 | AI 6곳 비교 | 다시 올 이유 |
+|---|---|---|---|
+| <img src="docs/screens/phone-home.png" width="200" alt="휴대폰 첫 화면"> | <img src="docs/screens/phone-brand.png" width="200" alt="휴대폰 브랜드 화면"> | <img src="docs/screens/phone-models.png" width="200" alt="AI 6곳 비교 막대"> | <img src="docs/screens/phone-recheck.png" width="200" alt="다음 측정 알림"> |
+| 제목 28px, 본문 16px, 좌우 20px | 빨간 펜 메모가 답 아래로 내려옴 | 막대가 한 줄을 다 씀 | 버튼 높이 44px |
+
 ## 화면이 비거나 느리거나 실패할 때
 
 데이터를 기다리는 모든 단계는 네 가지 중 하나를 화면에 띄웁니다. 빈 화면으로 끝나지 않습니다. 구현은 `site/app.js`의 `state` 객체 한 곳이고, 모양은 `site/site.css`의 `.st` 규칙입니다.
@@ -107,6 +114,13 @@ npx serve dist -l 8080
 | `state.slow` | 4초가 지남 | “미국 CPSC가 늦게 답하고 있습니다” — 느린 쪽이 페이지가 아니라 출처임을 밝힙니다 |
 | `state.empty` | 성공했는데 결과가 0건 | “이번 주 AI 답에 나온 이름 중에는 없습니다. 다른 표기로 찾아보세요” |
 | `state.fail` | 요청이 실패함 | 이유를 적고 **다시 시도** 버튼을 함께 띄웁니다 |
+
+실제 화면입니다. 검색창에서 세 상태를 그대로 찍었습니다.
+
+| 기다리는 중 | 결과가 없을 때 | 불러오지 못했을 때 |
+|---|---|---|
+| <img src="docs/screens/state-waiting.png" width="260" alt="기다리는 중 화면"> | <img src="docs/screens/state-empty.png" width="260" alt="빈 결과 화면"> | <img src="docs/screens/state-fail.png" width="260" alt="실패 화면과 다시 시도 버튼"> |
+| “브랜드 목록을(를) 찾는 중…” | “이번 주 AI 답에 나온 이름 중에는 없습니다” | 빨간 글씨와 **다시 시도** 버튼 |
 
 쓰는 곳은 세 군데입니다.
 
